@@ -1,0 +1,141 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Geely Galaxy account",
+        "description": "Choose a login method. Both require one slider challenge.",
+        "menu_options": {
+          "sms": "Phone + SMS code",
+          "password": "Phone + password"
+        }
+      },
+      "sms": {
+        "title": "Phone + SMS code",
+        "description": "Enter the phone number. Paste an already received code to skip sending, or leave it empty to send one.",
+        "data": {
+          "mobile": "Phone number",
+          "verification_code": "SMS code (optional)",
+          "device_sn": "deviceSN (optional)"
+        }
+      },
+      "sms_code": {
+        "title": "Enter the SMS code",
+        "description": "A code was sent to {mobile}.",
+        "data": {
+          "verification_code": "SMS code"
+        }
+      },
+      "password": {
+        "title": "Phone + password",
+        "description": "Enter the phone number and password, then complete the slider.",
+        "data": {
+          "mobile": "Phone number",
+          "password": "Password",
+          "device_sn": "deviceSN (optional)"
+        }
+      },
+      "captcha": {
+        "title": "Complete the slider",
+        "description": "Finish the slider in the opened page."
+      },
+      "reauth_menu": {
+        "title": "Sign in again",
+        "description": "Choose a login method.",
+        "menu_options": {
+          "reauth_sms": "Phone + SMS code",
+          "reauth_password": "Phone + password"
+        }
+      },
+      "reauth_sms": {
+        "title": "Phone + SMS code",
+        "description": "Enter the phone number and code.",
+        "data": {
+          "mobile": "Phone number",
+          "verification_code": "SMS code (optional)",
+          "device_sn": "deviceSN (optional)"
+        }
+      },
+      "reauth_password": {
+        "title": "Phone + password",
+        "description": "Enter the phone number and password.",
+        "data": {
+          "mobile": "Phone number",
+          "password": "Password",
+          "device_sn": "deviceSN (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The account or credentials were rejected.",
+      "cannot_connect": "Cannot reach the cloud.",
+      "invalid_input": "Please fill in the required fields.",
+      "unknown": "Unexpected error. Check the logs."
+    },
+    "abort": {
+      "already_configured": "This device identifier is already configured.",
+      "reauth_successful": "Re-login succeeded.",
+      "captcha_failed": "Slider verification failed. Try again.",
+      "no_ha_url": "No Home Assistant external/internal URL is configured.",
+      "login_no_token": "Login succeeded but no refreshToken was returned.",
+      "login_not_authorized": "Login succeeded but the charging module rejected the account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Pile status",
+        "state": {
+          "idle": "Idle",
+          "connected": "Connected",
+          "charging": "Charging",
+          "fault": "Fault",
+          "waiting": "Waiting to charge"
+        }
+      },
+      "power": {
+        "name": "Charging power"
+      },
+      "voltage": {
+        "name": "Charging voltage"
+      },
+      "current": {
+        "name": "Charging current"
+      },
+      "session_energy": {
+        "name": "Session energy"
+      },
+      "session_duration": {
+        "name": "Session duration"
+      },
+      "raw": {
+        "name": "Raw data (diagnostic)"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      },
+      "charging": {
+        "name": "Charging"
+      }
+    },
+    "button": {
+      "start_charge": {
+        "name": "Start charging"
+      },
+      "stop_charge": {
+        "name": "Stop charging"
+      }
+    }
+  }
+}
