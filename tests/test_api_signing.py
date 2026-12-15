@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from custom_components.galaxy_charging.api import (  # noqa: E402
     build_signature,
     content_md5,
+    h5_signed_request,
     sorted_query_path,
     utc_http_date,
 )
@@ -96,6 +97,24 @@ def test_oauth_signature_with_appcode_and_sorted_query() -> None:
         appcode=USER_API_APP_CODE,
     )
     assert signature == "xe0/EOxqL3MOL6yreYfBz8ljtr+Thccf7urOdy5VO1k="
+
+
+def test_h5_signature_matches_official_sdk() -> None:
+    ctoken = "0123456789abcdef" * 4
+    headers, body = h5_signed_request(
+        path="/app/equipment/v2/manage/getEquipmentExt",
+        body_data={"providerNo": "DIRECT_WDZ", "equipmentId": "12345678901"},
+        authorization="Bearer abc",
+        ctoken=ctoken,
+        device_code="device",
+        random1=88,
+        random2=14,
+        timestamp="1797208272018",
+        nonce="bd2a0ca6-dd53-4a01-af59-9b6f308ea19f",
+    )
+    assert body == b'{"providerNo":"DIRECT_WDZ","equipmentId":"12345678901"}'
+    assert headers["content-md5"] == "HWZ4NcUjlGK/+rv/zuPLuQ=="
+    assert headers["signature"] == "JdFwBSS2AYz8ny4bQ+I0Hih0m3eks9gCRix2XvGJ3u4="
 
 
 def test_pile_status_zero_survives_detail_merge() -> None:

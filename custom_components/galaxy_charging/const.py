@@ -41,6 +41,32 @@ OAUTH_CODE_QUERY = (
 )
 
 USER_REFRESH_PATH = "/api/v1/login/refresh"
+
+# Home-pile v2 API (GeeTest login + OAuth code -> haohan JWT).
+HAOHAN_API_BASE = "https://sea-home-prod.haohanpower.tech"
+HAOHAN_SOURCE_TYPE_KEY = "0010000"
+HAOHAN_APP_ID = "21001"
+HAOHAN_CHANNEL_ID = "100000010"
+HAOHAN_SYSTEM = "15"
+HAOHAN_SDK_VERSION = "1.2.2.2"
+HAOHAN_TOKEN_PATH = "/app/login/v1/getTokenByCode"
+HAOHAN_JWT_PATH = "/app/login/v1/getJwtAuthorizationByToken"
+HAOHAN_EQUIPMENTS_PATH = "/app/equipment/v2/manage/getMyEquipments"
+HAOHAN_EQUIPMENT_CONFIG_PATH = "/app/equipment/v2/manage/getEquipmentConfigCenter"
+HAOHAN_EQUIPMENT_INFO_PATH = "/app/equipment/v2/manage/getEquipmentUserSimpleInfo"
+HAOHAN_VINS_PATH = "/app/equipment/v2/manage/getEquipmentVins"
+HAOHAN_PNC_OPEN_PATH = "/app/equipment/v2/manage/openEquipmentPnc"
+HAOHAN_PNC_CLOSE_PATH = "/app/equipment/v2/manage/closeEquipmentPnc"
+HAOHAN_VIN_BIND_PATH = "/app/equipment/v2/manage/bindEquipmentVin"
+HAOHAN_VIN_ACTIVE_PATH = "/app/equipment/v2/manage/activeEquipmentVin"
+HAOHAN_VIN_UNBIND_PATH = "/app/equipment/v2/manage/unBindEquipmentVin"
+HAOHAN_BOOK_GET_PATH = "/app/equipment/v2/charge/getBookCharge"
+HAOHAN_BOOK_SET_PATH = "/app/equipment/v2/charge/setBookCharge"
+HAOHAN_CHARGE_STATUS_PATH = "/app/equipment/v2/charge/getChargeStatus"
+HAOHAN_DISCHARGE_START_PATH = "/app/equipment/v2/charge/startDischarge"
+HAOHAN_DISCHARGE_STOP_PATH = "/app/equipment/v2/charge/stopDischarge"
+HAOHAN_DISCHARGE_ORDERS_PATH = "/app/equipment/v2/charge/getDischargeOrders"
+
 SECURITY_CONFIG_PATH = "/api/v1/security/config"
 GEE_TEST_VALIDATE_PATH = "/api/v1/security/geeTestV4/validate"
 LOGIN_PASSWORD_PATH = "/api/v1/login/pwdLogin"
@@ -84,6 +110,9 @@ STATUS_OPTIONS = list(STATUS_LABELS.values())
 # Charge action values for `chargePreCheck` / `startCharge`.
 CHARGE_ACTION_START = "0"
 CHARGE_ACTION_STOP = "1"
+
+DEFAULT_BOOKING_START = "22:00"
+DEFAULT_BOOKING_END = "06:00"
 
 DEFAULT_SCAN_INTERVAL = 60
 MIN_SCAN_INTERVAL = 20

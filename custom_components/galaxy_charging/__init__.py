@@ -4,18 +4,95 @@ from __future__ import annotations
 
 import logging
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import GalaxyChargingApi
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from .coordinator import GalaxyChargingCoordinator
+from .exceptions import GalaxyChargingError
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SWITCH,
+    Platform.TIME,
+]
+
+VIN_SCHEMA = vol.Schema(
+    {
+        vol.Required("equipment_id"): cv.string,
+        vol.Required("vin"): cv.string,
+        vol.Optional("car_name", default=""): cv.string,
+    }
+)
+
+
+def _find_coordinator(
+    hass: HomeAssistant, equipment_id: str
+) -> GalaxyChargingCoordinator | None:
+    for value in hass.data.get(DOMAIN, {}).values():
+        if isinstance(value, GalaxyChargingCoordinator) and equipment_id in value.data:
+            return value
+    return None
+
+
+async def _async_handle_vin_command(
+    hass: HomeAssistant, call: ServiceCall, action: str
+) -> None:
+    equipment_id = call.data["equipment_id"]
+    coordinator = _find_coordinator(hass, equipment_id)
+    if coordinator is None:
+        raise HomeAssistantError(f"未知充电桩: {equipment_id}")
+    try:
+        if action == "bind":
+            await coordinator.client.async_h5_bind_vin(
+                equipment_id, call.data["vin"], call.data.get("car_name", "")
+            )
+        elif action == "activate":
+            await coordinator.client.async_h5_activate_vin(
+                equipment_id, call.data["vin"]
+            )
+        else:
+            await coordinator.client.async_h5_unbind_vin(
+                equipment_id, call.data["vin"]
+            )
+    except GalaxyChargingError as err:
+        raise HomeAssistantError(str(err)) from err
+    await coordinator.async_request_refresh()
+
+
+def _async_register_services(hass: HomeAssistant) -> None:
+    store = hass.data.setdefault(DOMAIN, {})
+    if store.get("services_registered"):
+        return
+    async def _bind_vin(call: ServiceCall) -> None:
+        await _async_handle_vin_command(hass, call, "bind")
+
+    async def _activate_vin(call: ServiceCall) -> None:
+        await _async_handle_vin_command(hass, call, "activate")
+
+    async def _unbind_vin(call: ServiceCall) -> None:
+        await _async_handle_vin_command(hass, call, "unbind")
+
+    for name, handler in (
+        ("bind_vin", _bind_vin),
+        ("activate_vin", _activate_vin),
+        ("unbind_vin", _unbind_vin),
+    ):
+        hass.services.async_register(
+            DOMAIN, name, handler, schema=VIN_SCHEMA
+        )
+    store["services_registered"] = True
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -23,6 +100,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     from .captcha import async_register_views
 
     async_register_views(hass)
+    _async_register_services(hass)
     return True
 
 

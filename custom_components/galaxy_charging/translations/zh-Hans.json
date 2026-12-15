@@ -119,6 +119,9 @@
       },
       "raw": {
         "name": "原始数据（诊断）"
+      },
+      "discharge_energy": {
+        "name": "放电电量"
       }
     },
     "binary_sensor": {
@@ -135,6 +138,69 @@
       },
       "stop_charge": {
         "name": "结束充电"
+      },
+      "discharge_start": {
+        "name": "开始放电"
+      },
+      "discharge_stop": {
+        "name": "结束放电"
+      }
+    },
+    "switch": {
+      "booking": {
+        "name": "预约充电"
+      },
+      "pnc": {
+        "name": "即插即充"
+      }
+    },
+    "time": {
+      "booking_start": {
+        "name": "预约开始时间"
+      },
+      "booking_end": {
+        "name": "预约结束时间"
+      }
+    }
+  },
+  "services": {
+    "bind_vin": {
+      "name": "绑定 VIN",
+      "description": "为充电桩绑定即插即充车辆。",
+      "fields": {
+        "equipment_id": {
+          "name": "充电桩编号"
+        },
+        "vin": {
+          "name": "VIN 码"
+        },
+        "car_name": {
+          "name": "车辆名称"
+        }
+      }
+    },
+    "activate_vin": {
+      "name": "激活 VIN",
+      "description": "把已绑定的 VIN 设为当前激活车辆。",
+      "fields": {
+        "equipment_id": {
+          "name": "充电桩编号"
+        },
+        "vin": {
+          "name": "VIN 码"
+        }
+      }
+    },
+    "unbind_vin": {
+      "name": "解绑 VIN",
+      "description": "从充电桩移除已绑定的 VIN。",
+      "fields": {
+        "equipment_id": {
+          "name": "充电桩编号"
+        },
+        "vin": {
+          "name": "VIN 码"
+        }
       }
     }
   }

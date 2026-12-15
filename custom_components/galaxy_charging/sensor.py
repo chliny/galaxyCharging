@@ -99,6 +99,17 @@ SENSORS: tuple[GalaxySensorDescription, ...] = (
         value_fn=lambda pile: pile.session_hours,
     ),
     GalaxySensorDescription(
+        key="discharge_energy",
+        translation_key="discharge_energy",
+        icon="mdi:battery-minus",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda pile: pile.discharge_power,
+        attributes_fn=lambda pile: {"records": pile.discharge_orders[:5]},
+    ),
+    GalaxySensorDescription(
         key="raw",
         translation_key="raw",
         icon="mdi:code-json",

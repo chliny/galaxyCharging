@@ -59,6 +59,11 @@ class Pile:
     charging: dict[str, Any] = field(default_factory=dict)
     list_raw: dict[str, Any] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
+    booking: dict[str, Any] | None = None
+    h5_info: dict[str, Any] = field(default_factory=dict)
+    vins: dict[str, Any] = field(default_factory=dict)
+    discharge_orders: list[dict[str, Any]] = field(default_factory=list)
+    pnc_on: bool | None = None
 
     @property
     def status_label(self) -> str | None:
@@ -69,6 +74,30 @@ class Pile:
     @property
     def is_charging(self) -> bool:
         return self.status == STATUS_CHARGING
+
+    @property
+    def booking_enabled(self) -> bool:
+        return bool(self.booking and self.booking.get("status") == 1)
+
+    @property
+    def booking_start(self) -> str | None:
+        return self.booking.get("startTime") if self.booking else None
+
+    @property
+    def booking_end(self) -> str | None:
+        return self.booking.get("endTime") if self.booking else None
+
+    @property
+    def pnc_supported(self) -> bool:
+        return bool(self.h5_info.get("vinType")) and str(
+            self.h5_info.get("isOwner")
+        ) == "1"
+
+    @property
+    def discharge_power(self) -> float | None:
+        if not self.discharge_orders:
+            return None
+        return _as_float(self.discharge_orders[0].get("power"))
 
     @classmethod
     def from_list_item(cls, item: dict[str, Any], user_id: str | None) -> Pile:
@@ -140,6 +169,9 @@ class Pile:
             "list": self.list_raw,
             "detail": self.detail,
             "charging": self.charging,
+            "booking": self.booking,
+            "vins": self.vins,
+            "discharge": self.discharge_orders,
             "errors": list(self.errors),
         }
 

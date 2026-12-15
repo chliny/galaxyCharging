@@ -18,8 +18,10 @@ import base64
 import hashlib
 import hmac
 import json
+import random
 import time
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
@@ -37,6 +39,29 @@ from .const import (
     CHARGE_START_PATH,
     CHARGING_DATA_PATH,
     GEE_TEST_VALIDATE_PATH,
+    HAOHAN_API_BASE,
+    HAOHAN_APP_ID,
+    HAOHAN_BOOK_GET_PATH,
+    HAOHAN_BOOK_SET_PATH,
+    HAOHAN_CHANNEL_ID,
+    HAOHAN_CHARGE_STATUS_PATH,
+    HAOHAN_DISCHARGE_ORDERS_PATH,
+    HAOHAN_DISCHARGE_START_PATH,
+    HAOHAN_DISCHARGE_STOP_PATH,
+    HAOHAN_EQUIPMENT_CONFIG_PATH,
+    HAOHAN_EQUIPMENT_INFO_PATH,
+    HAOHAN_EQUIPMENTS_PATH,
+    HAOHAN_JWT_PATH,
+    HAOHAN_PNC_CLOSE_PATH,
+    HAOHAN_PNC_OPEN_PATH,
+    HAOHAN_SDK_VERSION,
+    HAOHAN_SOURCE_TYPE_KEY,
+    HAOHAN_SYSTEM,
+    HAOHAN_TOKEN_PATH,
+    HAOHAN_VIN_ACTIVE_PATH,
+    HAOHAN_VIN_BIND_PATH,
+    HAOHAN_VIN_UNBIND_PATH,
+    HAOHAN_VINS_PATH,
     LOGIN_APP_VERSION,
     LOGIN_AUTH_APP_CODE,
     LOGIN_AUTH_APP_KEY,
@@ -117,6 +142,7 @@ def build_signature(
     timestamp: int,
     path: str,
     appcode: str | None = None,
+    extra_signed_headers: Mapping[str, str] | None = None,
 ) -> str:
     """Build the base64 HMAC-SHA256 signature for one request."""
     parts = [
@@ -126,16 +152,13 @@ def build_signature(
         request_content_type,
         date,
     ]
+    signed = {"x-ca-key": str(app_key), "x-ca-nonce": nonce, "x-ca-timestamp": str(timestamp)}
     if appcode:
-        parts.append(f"x-ca-appcode:{appcode}")
-    parts.extend(
-        (
-            f"x-ca-key:{app_key}",
-            f"x-ca-nonce:{nonce}",
-            f"x-ca-timestamp:{timestamp}",
-            path,
-        )
-    )
+        signed["x-ca-appcode"] = appcode
+    if extra_signed_headers:
+        signed.update(extra_signed_headers)
+    parts.extend(f"{name}:{signed[name]}" for name in sorted(signed))
+    parts.append(path)
     string_to_sign = "\n".join(parts)
     digest = hmac.new(app_secret.encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha256)
     return base64.b64encode(digest.digest()).decode("ascii")
@@ -154,6 +177,134 @@ def encrypt_login_password(password: str) -> str:
         algorithms.AES(LOGIN_PASSWORD_KEY), modes.CBC(LOGIN_PASSWORD_KEY)
     ).encryptor()
     return (encryptor.update(padded) + encryptor.finalize()).hex()
+
+
+
+H5_ACCEPT = "application/json; charset=utf-8"
+H5_CONTENT_TYPE = "application/json; charset=UTF-8"
+
+
+def h5_common_headers(device_code: str) -> dict[str, str]:
+    """Headers sent by the official home-pile H5 SDK."""
+    return {
+        "appId": HAOHAN_APP_ID,
+        "channelId": HAOHAN_CHANNEL_ID,
+        "system": HAOHAN_SYSTEM,
+        "version": LOGIN_APP_VERSION,
+        "sdkVersion": HAOHAN_SDK_VERSION,
+        "sourceCode": "1",
+        "appUser": "C",
+        "network": "WIFI",
+        "deviceType": "H5-ANDROID",
+        "device": "Google Pixel 7",
+        "deviceCode": device_code,
+        "dataTheme": "light",
+        "operator": "",
+    }
+
+
+def h5_signed_request(
+    *,
+    path: str,
+    body_data: dict[str, Any] | None,
+    authorization: str | None,
+    ctoken: str | None,
+    device_code: str,
+    method: str = "post",
+    accept: str = H5_ACCEPT,
+    content_type: str = H5_CONTENT_TYPE,
+    random1: int | None = None,
+    random2: int | None = None,
+    timestamp: str | None = None,
+    nonce: str | None = None,
+) -> tuple[dict[str, str], bytes]:
+    """Reproduce the H5 request signature (HmacSHA256 over ordered values)."""
+    body = b""
+    body_md5 = ""
+    if body_data is not None:
+        body = json.dumps(
+            body_data, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        if method.upper() == "POST" and "application/json" in content_type:
+            body_md5 = base64.b64encode(hashlib.md5(body).digest()).decode("ascii")
+
+    stamp = timestamp if timestamp is not None else str(int(time.time() * 1000))
+    r1 = random1 if random1 is not None else random.randint(0, 99)
+    r2 = random2 if random2 is not None else random.randint(8, 24)
+    if ctoken:
+        start = 1 if r1 & 1 else r2
+        key = ctoken[start : start + r2]
+    else:
+        key = stamp
+
+    values = (
+        method.upper(),
+        "HmacSHA256",
+        accept,
+        body_md5,
+        path,
+        authorization,
+        ctoken,
+        r1,
+        r2,
+        nonce or str(uuid.uuid4()),
+        stamp,
+    )
+    message = "".join(
+        "undefined" if value is None else str(value) for value in values
+    )
+    signature = base64.b64encode(
+        hmac.new(key.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).digest()
+    ).decode("ascii")
+
+    headers = h5_common_headers(device_code)
+    headers.update(
+        {
+            "sign-method": "HmacSHA256",
+            "accept": accept,
+            "content-md5": body_md5,
+            "random1": str(r1),
+            "random2": str(r2),
+            "nonce": values[9],
+            "timestamp": stamp,
+            "signature": signature,
+            "Content-Type": content_type,
+        }
+    )
+    if authorization:
+        headers["Authorization"] = authorization
+    if ctoken:
+        headers["ctoken"] = ctoken
+    return headers, body
+
+
+def _jwt_expires_at(authorization: str) -> float:
+    """Read the expiry of a Bearer JWT, falling back to one hour."""
+    token = authorization.removeprefix("Bearer ").strip()
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        data = json.loads(base64.urlsafe_b64decode(payload))
+        return float(data["exp"])
+    except (IndexError, KeyError, ValueError, TypeError):
+        return time.time() + 3600
+
+
+def _find_dict(payload: Any, key: str) -> dict[str, Any] | None:
+    if isinstance(payload, dict):
+        value = payload.get(key)
+        if isinstance(value, dict):
+            return value
+        for item in payload.values():
+            found = _find_dict(item, key)
+            if found is not None:
+                return found
+    elif isinstance(payload, list):
+        for item in payload:
+            found = _find_dict(item, key)
+            if found is not None:
+                return found
+    return None
 
 
 def redact(value: Any) -> Any:
@@ -286,6 +437,12 @@ class GalaxyChargingApi:
         self._recharge_token: str | None = None
         self._recharge_expires_at = 0.0
         self._user_id: str | None = None
+        self._gl_user_id: str | None = None
+        self._h5_authorization: str | None = None
+        self._h5_ctoken: str | None = None
+        self._h5_expires_at = 0.0
+        self._h5_device_code = base64.b64encode(uuid.uuid4().bytes).decode("ascii")
+        self._h5_providers: dict[str, str] = {}
         self._last_payload: dict[str, Any] | None = None
 
     # -- properties -----------------------------------------------------
@@ -352,6 +509,7 @@ class GalaxyChargingApi:
         token: str | None,
         content_type: str,
         appcode: str | None = None,
+        extra_signed_headers: Mapping[str, str] | None = None,
     ) -> dict[str, str]:
         signed_path = sorted_query_path(path)
         date = utc_http_date()
@@ -377,6 +535,7 @@ class GalaxyChargingApi:
                 timestamp=timestamp,
                 path=signed_path,
                 appcode=appcode,
+                extra_signed_headers=extra_signed_headers,
             ),
             "ca_version": "1",
             "accept": accept,
@@ -389,9 +548,17 @@ class GalaxyChargingApi:
             headers["content-md5"] = body_md5
         if appcode:
             headers["x-ca-appcode"] = appcode
-            headers["x-ca-signature-headers"] = "x-ca-appcode,x-ca-nonce,x-ca-key,x-ca-timestamp"
-        else:
-            headers["x-ca-signature-headers"] = "x-ca-key,x-ca-nonce,x-ca-timestamp"
+        signed_names = {
+            "x-ca-key",
+            "x-ca-nonce",
+            "x-ca-timestamp",
+        }
+        if appcode:
+            signed_names.add("x-ca-appcode")
+        if extra_signed_headers:
+            headers.update(extra_signed_headers)
+            signed_names.update(extra_signed_headers)
+        headers["x-ca-signature-headers"] = ",".join(sorted(signed_names))
         if token:
             headers["token"] = token
         return headers
@@ -438,6 +605,9 @@ class GalaxyChargingApi:
         if not _user_success(code) and code not in (0, "0"):
             _raise_login_error(payload, "login rejected")
 
+        info = _find_dict(payload, "centerUserInfoDto")
+        if info is not None and info.get("id") not in (None, ""):
+            self._gl_user_id = str(info["id"])
         refresh = _find_value(payload, "refreshToken")
         device = _find_value(payload, "hardwareDeviceId") or _find_value(payload, "deviceSN")
         token = _find_value(payload, "token")
@@ -606,6 +776,9 @@ class GalaxyChargingApi:
         if not isinstance(data, dict):
             data = {}
         center = data.get("centerTokenDto") if isinstance(data.get("centerTokenDto"), dict) else data
+        info = data.get("centerUserInfoDto")
+        if isinstance(info, dict) and info.get("id") not in (None, ""):
+            self._gl_user_id = str(info["id"])
 
         token = center.get("token") or data.get("token")
         if not _user_success(payload.get("code")) or not token:
@@ -640,6 +813,265 @@ class GalaxyChargingApi:
         if not _user_success(payload.get("code")) or not code:
             raise GalaxyAuthError("oauth code request rejected")
         return str(code)
+
+
+    # -- home-pile v2 (haohan H5 API) ------------------------------------
+    def _login_oauth_headers(self, path: str, *, user_token: str) -> dict[str, str]:
+        headers = self._gateway_headers(
+            method="GET",
+            path=path,
+            body=b"",
+            app_key=LOGIN_AUTH_APP_KEY,
+            app_secret=LOGIN_AUTH_APP_SECRET,
+            token=user_token,
+            content_type="application/x-www-form-urlencoded; charset=utf-8",
+            appcode=LOGIN_AUTH_APP_CODE,
+            extra_signed_headers={
+                "gl_user_id": str(self._gl_user_id),
+                "token": user_token,
+            },
+        )
+        headers.update(
+            {
+                "usetoken": "true",
+                "deviceSN": self._device_sn,
+                "tenantid": TENANT_ID,
+                "txCookie": "",
+                "appid": APP_ID,
+                "appVersion": LOGIN_APP_VERSION,
+                "platform": "Android",
+            }
+        )
+        return headers
+
+    async def async_fetch_oauth_code_h5(self) -> str:
+        """Fetch a Geely OAuth code for the haohan home-pile service."""
+        token_stale = (
+            not self._user_token
+            or not self._gl_user_id
+            or time.monotonic() - self._user_token_at > USER_TOKEN_REFRESH_SECONDS - 60
+        )
+        if token_stale:
+            await self.async_refresh_user_token()
+        if not self._user_token or not self._gl_user_id:
+            raise GalaxyAuthError("home-pile OAuth requires a user token")
+
+        path = sorted_query_path(f"{OAUTH_CODE_PATH}?{OAUTH_CODE_QUERY}")
+        headers = self._login_oauth_headers(path, user_token=self._user_token)
+        payload = await self._request("GET", f"{USER_API_BASE}{path}", headers=headers)
+        data = payload.get("data")
+        code = data.get("code") if isinstance(data, dict) else None
+        if not _user_success(payload.get("code")) or not code:
+            _raise_login_error(payload, "home-pile OAuth rejected")
+        return str(code)
+
+    async def async_ensure_h5_auth(self) -> None:
+        """Make sure a usable haohan JWT and ctoken exist."""
+        if self._h5_authorization and time.time() < self._h5_expires_at - 60:
+            return
+        code = await self.async_fetch_oauth_code_h5()
+        token_data = await self._haohan_post(
+            HAOHAN_TOKEN_PATH,
+            {"code": code, "sourceTypeKey": HAOHAN_SOURCE_TYPE_KEY},
+            auth=False,
+        )
+        auth_token = (token_data or {}).get("authToken")
+        if not auth_token:
+            raise GalaxyAuthError("home-pile token exchange rejected")
+
+        jwt_data = await self._haohan_post(
+            HAOHAN_JWT_PATH,
+            {"token": auth_token, "sourceTypeKey": HAOHAN_SOURCE_TYPE_KEY},
+            auth=False,
+        )
+        authorization = (jwt_data or {}).get("authorization")
+        ctoken = (jwt_data or {}).get("ctoken")
+        if not authorization or not ctoken:
+            raise GalaxyAuthError("home-pile JWT exchange rejected")
+        self._h5_authorization = str(authorization)
+        self._h5_ctoken = str(ctoken)
+        self._h5_expires_at = _jwt_expires_at(self._h5_authorization)
+
+    async def _haohan_post(
+        self,
+        path: str,
+        body: dict[str, Any],
+        *,
+        auth: bool = True,
+        empty_codes: tuple[str, ...] = (),
+    ) -> Any:
+        if auth:
+            await self.async_ensure_h5_auth()
+        headers, raw = h5_signed_request(
+            path=path,
+            body_data=body,
+            authorization=self._h5_authorization if auth else None,
+            ctoken=self._h5_ctoken if auth else None,
+            device_code=self._h5_device_code,
+        )
+        payload = await self._request("POST", f"{HAOHAN_API_BASE}{path}", headers=headers, body=raw)
+        code = str(payload.get("code"))
+        if code == "0":
+            return payload.get("data")
+        if code in empty_codes:
+            return None
+        message = str(payload.get("message") or code)
+        auth_message = "登录" in message or "token" in message.lower()
+        if code == "401" or (code == "403" and auth_message):
+            raise GalaxyAuthError(f"{path}: {message}")
+        raise GalaxyApiError(f"{path}: {message}", code=code)
+
+    async def async_h5_equipments(self) -> list[dict[str, Any]]:
+        data = await self._haohan_post(
+            HAOHAN_EQUIPMENTS_PATH, {"sourceTypeKey": HAOHAN_SOURCE_TYPE_KEY}
+        )
+        items = data.get("resultList") if isinstance(data, dict) else data
+        result = _as_list(items)
+        for item in result:
+            equipment = item.get("equipmentId")
+            provider = item.get("providerNo")
+            if equipment and provider:
+                self._h5_providers[str(equipment)] = str(provider)
+        return result
+
+    async def _h5_provider(self, equipment_id: str) -> str:
+        if equipment_id not in self._h5_providers:
+            await self.async_h5_equipments()
+        provider = self._h5_providers.get(equipment_id)
+        if not provider:
+            raise GalaxyApiError(f"equipment {equipment_id} is not in this account")
+        return provider
+
+    async def async_h5_equipment_info(self, equipment_id: str) -> dict[str, Any]:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_EQUIPMENT_INFO_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def async_h5_equipment_config(self, equipment_id: str) -> dict[str, Any]:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_EQUIPMENT_CONFIG_PATH,
+            {
+                "sourceTypeKey": HAOHAN_SOURCE_TYPE_KEY,
+                "providerNo": provider,
+                "equipmentId": equipment_id,
+            },
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def async_h5_booking(self, equipment_id: str) -> dict[str, Any] | None:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_BOOK_GET_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+            empty_codes=("1200",),
+        )
+        return data if isinstance(data, dict) else None
+
+    async def async_h5_set_booking(
+        self,
+        equipment_id: str,
+        *,
+        enabled: bool,
+        start_time: str,
+        end_time: str,
+    ) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_BOOK_SET_PATH,
+            {
+                "providerNo": provider,
+                "equipmentId": equipment_id,
+                "status": 1 if enabled else 0,
+                "startTime": start_time,
+                "endTime": end_time,
+            },
+        )
+
+    async def async_h5_vins(self, equipment_id: str) -> dict[str, Any]:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_VINS_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def async_h5_set_pnc(self, equipment_id: str, enabled: bool) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_PNC_OPEN_PATH if enabled else HAOHAN_PNC_CLOSE_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+        )
+
+    async def async_h5_bind_vin(
+        self, equipment_id: str, vin: str, car_name: str = ""
+    ) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_VIN_BIND_PATH,
+            {
+                "providerNo": provider,
+                "equipmentId": equipment_id,
+                "vin": vin,
+                "carName": car_name,
+            },
+        )
+
+    async def async_h5_activate_vin(self, equipment_id: str, vin: str) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_VIN_ACTIVE_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id, "vin": vin},
+        )
+
+    async def async_h5_unbind_vin(self, equipment_id: str, vin: str) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_VIN_UNBIND_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id, "vin": vin},
+        )
+
+    async def async_h5_charge_status(self, equipment_id: str) -> dict[str, Any] | None:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_CHARGE_STATUS_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+            empty_codes=("1200",),
+        )
+        return data if isinstance(data, dict) else None
+
+    async def async_h5_discharge_orders(
+        self, equipment_id: str, *, page: int = 1, page_size: int = 10
+    ) -> list[dict[str, Any]]:
+        provider = await self._h5_provider(equipment_id)
+        data = await self._haohan_post(
+            HAOHAN_DISCHARGE_ORDERS_PATH,
+            {
+                "providerNo": provider,
+                "equipmentId": equipment_id,
+                "pageNum": page,
+                "pageSize": page_size,
+            },
+        )
+        items = data.get("resultList") if isinstance(data, dict) else data
+        return _as_list(items)
+
+    async def async_h5_start_discharge(self, equipment_id: str) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_DISCHARGE_START_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+        )
+
+    async def async_h5_stop_discharge(self, equipment_id: str) -> None:
+        provider = await self._h5_provider(equipment_id)
+        await self._haohan_post(
+            HAOHAN_DISCHARGE_STOP_PATH,
+            {"providerNo": provider, "equipmentId": equipment_id},
+        )
 
     async def async_refresh_recharge_token(self) -> None:
         """Exchange an OAuth code for a recharge module token."""

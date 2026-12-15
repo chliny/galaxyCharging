@@ -40,11 +40,14 @@ class GalaxyChargingCoordinator(DataUpdateCoordinator[dict[str, Pile]]):
         except (GalaxyApiError, GalaxyConnectionError) as err:
             raise UpdateFailed(str(err)) from err
 
+        previous = self.data or {}
         piles: dict[str, Pile] = {}
         for item in items:
             pile = Pile.from_list_item(item, self.client.user_id)
             if not pile.code:
                 continue
+            if pile.code in previous and previous[pile.code].pnc_on is not None:
+                pile.pnc_on = previous[pile.code].pnc_on
             piles[pile.code] = pile
 
         for pile in piles.values():
@@ -56,6 +59,34 @@ class GalaxyChargingCoordinator(DataUpdateCoordinator[dict[str, Pile]]):
             except (GalaxyApiError, GalaxyConnectionError) as err:
                 pile.errors.append(f"detail: {err}")
                 _LOGGER.debug("Detail request failed for pile %s: %s", pile.code, err)
+
+            try:
+                pile.h5_info = await self.client.async_h5_equipment_info(pile.code)
+                pile.booking = await self.client.async_h5_booking(pile.code)
+            except GalaxyAuthError as err:
+                raise ConfigEntryAuthFailed(str(err)) from err
+            except (GalaxyApiError, GalaxyConnectionError) as err:
+                pile.errors.append(f"h5: {err}")
+                _LOGGER.debug("Home-pile v2 request failed for %s: %s", pile.code, err)
+
+            if str(pile.h5_info.get("isOwner")) == "1":
+                try:
+                    pile.vins = await self.client.async_h5_vins(pile.code)
+                except GalaxyAuthError as err:
+                    raise ConfigEntryAuthFailed(str(err)) from err
+                except (GalaxyApiError, GalaxyConnectionError) as err:
+                    _LOGGER.debug("VIN list unavailable for %s: %s", pile.code, err)
+
+                try:
+                    pile.discharge_orders = await self.client.async_h5_discharge_orders(
+                        pile.code, page_size=5
+                    )
+                except GalaxyAuthError as err:
+                    raise ConfigEntryAuthFailed(str(err)) from err
+                except (GalaxyApiError, GalaxyConnectionError) as err:
+                    _LOGGER.debug(
+                        "Discharge records unavailable for %s: %s", pile.code, err
+                    )
 
             if pile.status is None:
                 continue

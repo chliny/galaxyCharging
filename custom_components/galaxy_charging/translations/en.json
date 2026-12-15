@@ -119,6 +119,9 @@
       },
       "raw": {
         "name": "Raw data (diagnostic)"
+      },
+      "discharge_energy": {
+        "name": "Discharged energy"
       }
     },
     "binary_sensor": {
@@ -135,6 +138,69 @@
       },
       "stop_charge": {
         "name": "Stop charging"
+      },
+      "discharge_start": {
+        "name": "Start discharging"
+      },
+      "discharge_stop": {
+        "name": "Stop discharging"
+      }
+    },
+    "switch": {
+      "booking": {
+        "name": "Scheduled charging"
+      },
+      "pnc": {
+        "name": "Plug and charge"
+      }
+    },
+    "time": {
+      "booking_start": {
+        "name": "Scheduled start"
+      },
+      "booking_end": {
+        "name": "Scheduled end"
+      }
+    }
+  },
+  "services": {
+    "bind_vin": {
+      "name": "Bind VIN",
+      "description": "Bind a vehicle for plug-and-charge.",
+      "fields": {
+        "equipment_id": {
+          "name": "Charging pile ID"
+        },
+        "vin": {
+          "name": "VIN"
+        },
+        "car_name": {
+          "name": "Vehicle name"
+        }
+      }
+    },
+    "activate_vin": {
+      "name": "Activate VIN",
+      "description": "Set a bound VIN as the active vehicle.",
+      "fields": {
+        "equipment_id": {
+          "name": "Charging pile ID"
+        },
+        "vin": {
+          "name": "VIN"
+        }
+      }
+    },
+    "unbind_vin": {
+      "name": "Unbind VIN",
+      "description": "Remove a bound VIN from the pile.",
+      "fields": {
+        "equipment_id": {
+          "name": "Charging pile ID"
+        },
+        "vin": {
+          "name": "VIN"
+        }
       }
     }
   }

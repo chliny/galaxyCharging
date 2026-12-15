@@ -15,6 +15,11 @@ from custom_components.galaxy_charging.button import BUTTONS, GalaxyPileButton  
 from custom_components.galaxy_charging.entity import slug_component  # noqa: E402
 from custom_components.galaxy_charging.models import Pile  # noqa: E402
 from custom_components.galaxy_charging.sensor import SENSORS, GalaxyPileSensor  # noqa: E402
+from custom_components.galaxy_charging.switch import (  # noqa: E402
+    SWITCHES,
+    GalaxyPileSwitch,
+)
+from custom_components.galaxy_charging.time import TIMES, GalaxyPileTime  # noqa: E402
 
 
 class FakeCoordinator:
@@ -68,6 +73,47 @@ def test_button_identity() -> None:
     button = GalaxyPileButton(coordinator, code, BUTTONS[0])
     assert button.unique_id == "galaxy_charging_12345678901_start_charge"
     assert button.entity_id == "button.galaxy_charging_12345678901_start_charge"
+
+
+def test_booking_switch_and_time_entities() -> None:
+    code = "12345678901"
+    pile = _pile()
+    pile.booking = {"status": 1, "startTime": "22:00", "endTime": "06:00"}
+    coordinator = FakeCoordinator({code: pile})
+
+    booking = GalaxyPileSwitch(
+        coordinator, code, next(d for d in SWITCHES if d.key == "booking")
+    )
+    assert booking.is_on is True
+
+    start = GalaxyPileTime(
+        coordinator, code, next(d for d in TIMES if d.key == "booking_start")
+    )
+    end = GalaxyPileTime(
+        coordinator, code, next(d for d in TIMES if d.key == "booking_end")
+    )
+    assert start.native_value.hour == 22
+    assert end.native_value.hour == 6
+
+
+def test_pnc_switch_and_discharge_sensor() -> None:
+    code = "12345678901"
+    pile = _pile()
+    pile.h5_info = {"vinType": 1, "isOwner": 1}
+    pile.pnc_on = True
+    pile.discharge_orders = [{"power": 1.5}]
+    coordinator = FakeCoordinator({code: pile})
+
+    pnc = GalaxyPileSwitch(
+        coordinator, code, next(d for d in SWITCHES if d.key == "pnc")
+    )
+    assert pnc.available is True
+    assert pnc.is_on is True
+
+    energy = GalaxyPileSensor(
+        coordinator, code, next(d for d in SENSORS if d.key == "discharge_energy")
+    )
+    assert energy.native_value == 1.5
 
 
 def test_entity_unavailable_when_pile_disappears() -> None:
