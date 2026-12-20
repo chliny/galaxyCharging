@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -16,7 +17,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import GalaxyChargingCoordinator
-from .entity import GalaxyPileEntity
+from .entity import GalaxyPileEntity, entity_identity
 from .exceptions import GalaxyChargingError
 
 
@@ -50,11 +51,27 @@ async def async_setup_entry(
     coordinator: GalaxyChargingCoordinator = hass.data[DOMAIN][entry.entry_id]
 
     def _entities(codes: list[str]):
-        return [
-            GalaxyPileSwitch(coordinator, code, description)
-            for code in codes
-            for description in SWITCHES
-        ]
+        entities = []
+        for code in codes:
+            pile = coordinator.data.get(code)
+            for description in SWITCHES:
+                if (
+                    description.key == "pnc"
+                    and pile is not None
+                    and pile.h5_info
+                    and not pile.pnc_supported
+                ):
+                    continue
+                entities.append(GalaxyPileSwitch(coordinator, code, description))
+        return entities
+
+    registry = er.async_get(hass)
+    for code, pile in coordinator.data.items():
+        if pile.h5_info and not pile.pnc_supported:
+            unique_id = entity_identity(code, "pnc")
+            entity_id = registry.async_get_entity_id("switch", DOMAIN, unique_id)
+            if entity_id is not None:
+                registry.async_remove(entity_id)
 
     known = set(coordinator.data)
     async_add_entities(_entities(list(known)))
