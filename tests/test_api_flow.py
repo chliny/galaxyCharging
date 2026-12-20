@@ -81,6 +81,13 @@ def verify_signature(request: dict) -> None:
         timestamp=int(headers["x-ca-timestamp"]),
         path=signed_path,
         appcode=headers.get("x-ca-appcode"),
+        extra_signed_headers={
+            name: headers[name]
+            for name in headers.get("x-ca-signature-headers", "").split(",")
+            if name
+            not in {"x-ca-key", "x-ca-nonce", "x-ca-timestamp", "x-ca-appcode"}
+        }
+        or None,
     )
     assert headers["x-ca-signature"] == expected
 
@@ -283,6 +290,46 @@ def test_send_sms_request() -> None:
     assert urlparse(request["url"]).path == "/api/v1/login/sendSms"
     assert json.loads(request["body"])["mobile"] == "13800000000"
     verify_signature(request)
+
+
+def test_h5_oauth_keeps_gl_user_id_across_refresh() -> None:
+    session = FakeSession(
+        [
+            {
+                "code": "success",
+                "data": {
+                    "centerTokenDto": {
+                        "token": "user-token",
+                        "refreshToken": "rotated",
+                    },
+                    "centerUserInfoDto": None,
+                },
+            },
+            {"code": "success", "data": {"code": "oauth-code"}},
+        ]
+    )
+
+    async def scenario() -> str:
+        api = GalaxyChargingApi(
+            session,
+            refresh_token="example",
+            device_sn="device-sn",
+            gl_user_id="gl-42",
+        )
+        return await api.async_fetch_oauth_code_h5()
+
+    assert asyncio.run(scenario()) == "oauth-code"
+    _, oauth = session.requests
+    assert oauth["headers"]["gl_user_id"] == "gl-42"
+    assert oauth["headers"]["token"] == "user-token"
+    assert parse_qs(urlparse(oauth["url"]).query) == {
+        "scope": ["snsapiUserinfo"],
+        "response_type": ["code"],
+        "isDestruction": ["false"],
+        "state": ["1"],
+        "client_id": ["30000023"],
+    }
+    verify_signature(oauth)
 
 
 def test_captcha_challenge_is_typed() -> None:

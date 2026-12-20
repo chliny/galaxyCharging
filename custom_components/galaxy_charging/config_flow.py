@@ -15,6 +15,7 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .api import GalaxyChargingApi
 from .captcha import async_register_views
@@ -41,19 +42,12 @@ PASSWORD_SELECTOR = selector.TextSelector(
 )
 TEXT_SELECTOR = selector.TextSelector()
 
-SMS_SCHEMA = vol.Schema(
-    {
-        vol.Required("mobile"): MOBILE_SELECTOR,
-        vol.Optional("verification_code", default=""): TEXT_SELECTOR,
-        vol.Optional("device_sn", default=""): TEXT_SELECTOR,
-    }
-)
+SMS_SCHEMA = vol.Schema({vol.Required("mobile"): MOBILE_SELECTOR})
 SMS_CODE_SCHEMA = vol.Schema({vol.Required("verification_code"): TEXT_SELECTOR})
 PASSWORD_SCHEMA = vol.Schema(
     {
         vol.Required("mobile"): MOBILE_SELECTOR,
         vol.Required("password"): PASSWORD_SELECTOR,
-        vol.Optional("device_sn", default=""): TEXT_SELECTOR,
     }
 )
 
@@ -66,10 +60,14 @@ async def _validate(
         async_get_clientsession(hass),
         refresh_token=data["refresh_token"],
         device_sn=data["device_sn"],
+        gl_user_id=data.get("gl_user_id"),
     )
     await client.async_ensure_auth()
     piles = await client.async_get_piles()
-    return piles, {**data, "refresh_token": client.refresh_token}
+    result = {**data, "refresh_token": client.refresh_token}
+    if client.gl_user_id:
+        result["gl_user_id"] = client.gl_user_id
+    return piles, result
 
 
 class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -83,6 +81,7 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._pending: dict[str, Any] | None = None
         self._captcha_token: str | None = None
         self._captcha_url: str | None = None
+        self._captcha_input: dict[str, Any] | None = None
         self._reauth_entry: config_entries.ConfigEntry | None = None
         self._client: GalaxyChargingApi | None = None
 
@@ -106,8 +105,9 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.hass.data.setdefault(DOMAIN, {}).setdefault("captcha_tokens", {})[
             self.flow_id
         ] = self._captcha_token
-        base = self.hass.config.external_url or self.hass.config.internal_url
-        if not base:
+        try:
+            base = get_url(self.hass)
+        except NoURLAvailableError:
             return self.async_abort(reason="no_ha_url")
         data = {
             "displayArea": "center",
@@ -160,6 +160,11 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             "refresh_token": str(refresh_token),
             "device_sn": str(tokens.get("device_sn") or self._device_sn),
         }
+        gl_user_id = self._client.gl_user_id if self._client is not None else None
+        if not gl_user_id and self._reauth_entry is not None:
+            gl_user_id = self._reauth_entry.data.get("gl_user_id")
+        if gl_user_id:
+            data["gl_user_id"] = gl_user_id
         try:
             piles, data = await _validate(self.hass, data)
         except GalaxyAuthError:
@@ -214,20 +219,11 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(step_id="sms", data_schema=SMS_SCHEMA)
 
         mobile = user_input["mobile"].strip()
-        code = user_input.get("verification_code", "").strip()
-        if user_input.get("device_sn", "").strip():
-            self._device_sn = user_input["device_sn"].strip()
         if not mobile:
             return self.async_show_form(
                 step_id="sms", data_schema=SMS_SCHEMA, errors={"base": "invalid_input"}
             )
 
-        client = await self._api()
-        if code:
-            self._pending = {"form": "sms", "kind": "sms_login", "mobile": mobile, "code": code}
-            return await self._captcha_or_finish(
-                client.async_login_sms(mobile, code, self._device_sn)
-            )
         self._pending = {"form": "sms", "kind": "sms_send", "mobile": mobile}
         return await self._start_captcha()
 
@@ -269,8 +265,6 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(step_id="password", data_schema=PASSWORD_SCHEMA)
         mobile = user_input["mobile"].strip()
         password = user_input["password"]
-        if user_input.get("device_sn", "").strip():
-            self._device_sn = user_input["device_sn"].strip()
         if not mobile or not password:
             return self.async_show_form(
                 step_id="password",
@@ -294,11 +288,23 @@ class GalaxyChargingConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="captcha_failed")
             return self.async_external_step(step_id="captcha", url=self._captcha_url)
 
-        if user_input.get("token") != self._captcha_token or self._pending is None:
+        self._captcha_input = user_input
+        return self.async_external_step_done(next_step_id="captcha_finish")
+
+    async def async_step_captcha_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        captcha_input = self._captcha_input
+        self._captcha_input = None
+        if (
+            not captcha_input
+            or captcha_input.get("token") != self._captcha_token
+            or self._pending is None
+        ):
             return self.async_abort(reason="captcha_failed")
         client = await self._api()
         try:
-            certify_id = await client.async_validate_captcha(user_input)
+            certify_id = await client.async_validate_captcha(captcha_input)
         except (GalaxyAuthError, GalaxyApiError, GalaxyConnectionError) as err:
             _LOGGER.debug("Captcha validation failed: %s", err)
             return self.async_abort(reason="captcha_failed")

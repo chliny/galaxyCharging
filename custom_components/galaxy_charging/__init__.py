@@ -119,6 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         session,
         refresh_token=entry.data["refresh_token"],
         device_sn=entry.data["device_sn"],
+        gl_user_id=entry.data.get("gl_user_id"),
         tokens_updated_callback=_persist_refresh_token,
     )
     coordinator = GalaxyChargingCoordinator(hass, client, entry)

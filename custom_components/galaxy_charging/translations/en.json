@@ -11,11 +11,9 @@
       },
       "sms": {
         "title": "Phone + SMS code",
-        "description": "Enter the phone number. Paste an already received code to skip sending, or leave it empty to send one.",
+        "description": "Enter the phone number and submit. After the slider check, a code is sent to that number; then enter the code to sign in.",
         "data": {
-          "mobile": "Phone number",
-          "verification_code": "SMS code (optional)",
-          "device_sn": "deviceSN (optional)"
+          "mobile": "Phone number"
         }
       },
       "sms_code": {
@@ -30,8 +28,7 @@
         "description": "Enter the phone number and password, then complete the slider.",
         "data": {
           "mobile": "Phone number",
-          "password": "Password",
-          "device_sn": "deviceSN (optional)"
+          "password": "Password"
         }
       },
       "captcha": {
@@ -48,11 +45,9 @@
       },
       "reauth_sms": {
         "title": "Phone + SMS code",
-        "description": "Enter the phone number and code.",
+        "description": "Enter the phone number and submit. After the slider check, a code is sent to that number.",
         "data": {
-          "mobile": "Phone number",
-          "verification_code": "SMS code (optional)",
-          "device_sn": "deviceSN (optional)"
+          "mobile": "Phone number"
         }
       },
       "reauth_password": {
@@ -60,8 +55,7 @@
         "description": "Enter the phone number and password.",
         "data": {
           "mobile": "Phone number",
-          "password": "Password",
-          "device_sn": "deviceSN (optional)"
+          "password": "Password"
         }
       }
     },

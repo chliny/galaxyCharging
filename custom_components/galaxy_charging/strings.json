@@ -11,11 +11,9 @@
       },
       "sms": {
         "title": "短信验证码登录",
-        "description": "填写手机号。可先填已收到的验证码直接登录，或留空由集成发送验证码。",
+        "description": "填写手机号并提交；完成滑块验证后，验证码会发送到该手机号，随后输入验证码登录。",
         "data": {
-          "mobile": "手机号",
-          "verification_code": "短信验证码（可选）",
-          "device_sn": "deviceSN（可选）"
+          "mobile": "手机号"
         }
       },
       "sms_code": {
@@ -30,8 +28,7 @@
         "description": "填写手机号和密码，按提示完成滑块验证。",
         "data": {
           "mobile": "手机号",
-          "password": "密码",
-          "device_sn": "deviceSN（可选）"
+          "password": "密码"
         }
       },
       "captcha": {
@@ -48,11 +45,9 @@
       },
       "reauth_sms": {
         "title": "短信验证码登录",
-        "description": "填写手机号和验证码。",
+        "description": "填写手机号并提交；完成滑块验证后，验证码会发送到该手机号。",
         "data": {
-          "mobile": "手机号",
-          "verification_code": "短信验证码（可选）",
-          "device_sn": "deviceSN（可选）"
+          "mobile": "手机号"
         }
       },
       "reauth_password": {
@@ -60,8 +55,7 @@
         "description": "填写手机号和密码。",
         "data": {
           "mobile": "手机号",
-          "password": "密码",
-          "device_sn": "deviceSN（可选）"
+          "password": "密码"
         }
       }
     },

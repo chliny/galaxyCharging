@@ -423,6 +423,7 @@ class GalaxyChargingApi:
         *,
         refresh_token: str,
         device_sn: str,
+        gl_user_id: str | None = None,
         app_version: str = APP_VERSION,
         tokens_updated_callback=None,
     ) -> None:
@@ -437,7 +438,7 @@ class GalaxyChargingApi:
         self._recharge_token: str | None = None
         self._recharge_expires_at = 0.0
         self._user_id: str | None = None
-        self._gl_user_id: str | None = None
+        self._gl_user_id: str | None = gl_user_id
         self._h5_authorization: str | None = None
         self._h5_ctoken: str | None = None
         self._h5_expires_at = 0.0
@@ -453,6 +454,10 @@ class GalaxyChargingApi:
     @property
     def user_id(self) -> str | None:
         return self._user_id
+
+    @property
+    def gl_user_id(self) -> str | None:
+        return self._gl_user_id
 
     @property
     def last_payload(self) -> dict[str, Any] | None:
