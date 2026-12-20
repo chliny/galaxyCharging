@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install test dependencies
-        run: pip install pytest
+        run: pip install pytest aiohttp cryptography
 
       - name: Run tests
         run: python -m pytest -q tests
