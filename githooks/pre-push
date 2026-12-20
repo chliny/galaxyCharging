@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# 推送 tag 前校验：tag 名必须等于 manifest.json 中的 version（形如 v0.1.0）。
+# 启用方式：git config core.hooksPath githooks
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+manifest="$repo_root/custom_components/galaxy_charging/manifest.json"
+
+version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)
+if [ -z "$version" ]; then
+    echo "pre-push: 无法从 $manifest 读取 version" >&2
+    exit 1
+fi
+
+zero_sha=0000000000000000000000000000000000000000
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/tags/v* | refs/tags/[0-9]*)
+            # 跳过删除 tag 的推送
+            if [ "$local_sha" = "$zero_sha" ]; then
+                continue
+            fi
+            tag=${remote_ref#refs/tags/}
+            if [ "$tag" != "v$version" ]; then
+                echo "pre-push: 拒绝推送 tag $tag：manifest.json 的 version 是 $version，tag 应为 v$version" >&2
+                status=1
+            fi
+            ;;
+    esac
+done
+
+exit "$status"
