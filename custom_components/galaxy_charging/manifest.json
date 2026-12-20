@@ -1,9 +1,11 @@
 {
   "domain": "galaxy_charging",
   "name": "Geely Galaxy Charging Pile",
-  "codeowners": [],
+  "codeowners": ["@chliny"],
   "config_flow": true,
+  "documentation": "https://github.com/chliny/galaxyCharging",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/chliny/galaxyCharging/issues",
   "loggers": ["custom_components.galaxy_charging"],
   "requirements": [],
   "version": "0.1.0"
