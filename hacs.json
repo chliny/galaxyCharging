@@ -1,6 +1,7 @@
 {
   "name": "Geely Galaxy Charging Pile",
   "render_readme": true,
-  "zip_release": false,
+  "zip_release": true,
+  "filename": "galaxy_charging.zip",
   "homeassistant": "2024.6.0"
 }
