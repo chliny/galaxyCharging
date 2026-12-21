@@ -33,13 +33,12 @@
 ### Home Assistant Marketplace
 
 1. 打开侧边栏的 **Marketplace**；
-2. 添加**自定义仓库**（Custom repository），填入本仓库的 GitHub 地址，类别选择**集成**（Integration）；首次添加时按页面提示连接 GitHub，该连接只读取公开仓库信息；
-3. 搜索 **Geely Galaxy Charging Pile** 并安装；
-4. 重启 Home Assistant。
+2. 添加**自定义仓库**（Custom repository），填入本仓库的 [GitHub 地址](https://github.com/chliny/galaxyCharging)，类别选择**集成**（Integration）；
+3. 搜索 **Geely Galaxy Charging Pile** 并安装，首次安装完成后会自动进入添加集成流程，无需重启；升级或重装时如页面提示需要重启，按提示操作即可。
 
 ## 添加集成
 
-打开「设置 → 设备与服务 → 添加集成」，搜索 **Geely Galaxy Charging Pile**。
+如果安装后没有自动进入添加流程，或需要重新添加，打开「设置 → 设备与服务 → 添加集成」，搜索 **Geely Galaxy Charging Pile**。
 
 ## 登录
 
@@ -58,12 +57,6 @@
 
 > 官方 App 与集成共用同一登录状态，在别处登录会互相顶掉。建议为集成单独使用一个账号。
 
-## 服务
-
-- `galaxy_charging.bind_vin`：绑定即插即充车辆（`equipment_id`、`vin`、`car_name`）
-- `galaxy_charging.activate_vin`：激活已绑定的 VIN
-- `galaxy_charging.unbind_vin`：解绑 VIN
-
 ## 选项
 
 - **轮询间隔**：默认 60 秒，可设置为 20–1800 秒。
@@ -81,4 +74,3 @@
 - 暂不支持蓝牙本地控制；车端 V2L 放电未实现，桩的放电控制已支持。
 - 即插即充的开关状态来自本地操作记录；云端不提供实时开关状态时，以充电桩实际状态为准。
 - 云端服务调整后，集成可能需要更新。
-
