@@ -32,13 +32,9 @@
 
 ### Home Assistant Marketplace
 
-1. 打开侧边栏的 **Marketplace**；
-2. 添加**自定义仓库**（Custom repository），填入本仓库的 [GitHub 地址](https://github.com/chliny/galaxyCharging)，类别选择**集成**（Integration）；
-3. 搜索 **Geely Galaxy Charging Pile** 并安装，首次安装完成后会自动进入添加集成流程，无需重启；升级或重装时如页面提示需要重启，按提示操作即可。
-
-## 添加集成
-
-如果安装后没有自动进入添加流程，或需要重新添加，打开「设置 → 设备与服务 → 添加集成」，搜索 **Geely Galaxy Charging Pile**。
+1. 打开 **Marketplace**；
+2. 打开**从链接添加**（Custom repository），填入本仓库的 [GitHub 地址](https://github.com/chliny/galaxyCharging)；
+3. 添加链接安装完成后会自动进入添加集成流程，如果未自动进入添加流程，或需要重新添加，打开「设置 → 设备与服务 → 添加集成」，搜索 **Geely Galaxy Charging Pile**。
 
 ## 登录
 
